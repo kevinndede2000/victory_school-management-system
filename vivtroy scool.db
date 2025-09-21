@@ -1,0 +1,285 @@
+DROP DATABASE IF EXISTS victory_school_db;
+CREATE DATABASE victory_school_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE victory_school_db;
+
+-- -----------------------------------------------------
+-- Table: students
+-- -----------------------------------------------------
+CREATE TABLE students (
+    student_id INT AUTO_INCREMENT PRIMARY KEY,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    gender ENUM('Male','Female') NOT NULL,
+    birth_date DATE,
+    admission_number VARCHAR(50) UNIQUE NOT NULL,
+    class_level VARCHAR(20), -- e.g., Form 1, Grade 8
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------
+-- Table: teachers
+-- -----------------------------------------------------
+CREATE TABLE teachers (
+    teacher_id INT AUTO_INCREMENT PRIMARY KEY,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    subject_specialization VARCHAR(100),
+    phone VARCHAR(20),
+    email VARCHAR(255) UNIQUE,
+    hire_date DATE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------
+-- Table: classes
+-- - includes a one-to-one style link: class_rep_student_id
+--   (each class has at most one rep; uniqueness of this column
+--    ensures a student cannot be rep of multiple classes)
+-- -----------------------------------------------------
+CREATE TABLE classes (
+    class_id INT AUTO_INCREMENT PRIMARY KEY,
+    class_name VARCHAR(50) NOT NULL UNIQUE, -- e.g., Form 1A, Grade 8B
+    teacher_id INT, -- class teacher (optional)
+    class_rep_student_id INT UNIQUE, -- One-to-One style: student who is class rep
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (teacher_id) REFERENCES teachers(teacher_id) ON DELETE SET NULL ON UPDATE CASCADE,
+    FOREIGN KEY (class_rep_student_id) REFERENCES students(student_id) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------
+-- Table: subjects
+-- -----------------------------------------------------
+CREATE TABLE subjects (
+    subject_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------
+-- Table: enrollments (Many-to-Many students <-> classes)
+-- A student can be enrolled in many classes (stream changes over time),
+-- a class has many students.
+-- -----------------------------------------------------
+CREATE TABLE enrollments (
+    student_id INT NOT NULL,
+    class_id INT NOT NULL,
+    enrolled_on DATE DEFAULT CURRENT_DATE,
+    PRIMARY KEY (student_id, class_id),
+    FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (class_id) REFERENCES classes(class_id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------
+-- Table: teaches (Many-to-Many teachers <-> subjects)
+-- A teacher can teach multiple subjects; a subject can be taught by multiple teachers.
+-- -----------------------------------------------------
+CREATE TABLE teaches (
+    teacher_id INT NOT NULL,
+    subject_id INT NOT NULL,
+    PRIMARY KEY (teacher_id, subject_id),
+    FOREIGN KEY (teacher_id) REFERENCES teachers(teacher_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (subject_id) REFERENCES subjects(subject_id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------
+-- Table: results (marks per student per subject)
+-- One-to-Many: student -> results; subject -> results
+-- -----------------------------------------------------
+CREATE TABLE results (
+    result_id INT AUTO_INCREMENT PRIMARY KEY,
+    student_id INT NOT NULL,
+    subject_id INT NOT NULL,
+    exam_term ENUM('Term 1','Term 2','Term 3') NOT NULL,
+    year YEAR NOT NULL,
+    marks INT NOT NULL CHECK (marks BETWEEN 0 AND 100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (subject_id) REFERENCES subjects(subject_id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------
+-- Helpful Indexes
+-- -----------------------------------------------------
+CREATE INDEX idx_students_name ON students(last_name, first_name);
+CREATE INDEX idx_teachers_name ON teachers(last_name, first_name);
+
+-- -----------------------------------------------------
+-- Insert: 100 Kenyan Student Names (ADM001 - ADM100)
+-- -----------------------------------------------------
+INSERT INTO students (first_name, last_name, gender, birth_date, admission_number, class_level) VALUES
+('Kevin','Ochieng','Male','2008-02-12','ADM001','Form 1'),
+('Mary','Wanjiku','Female','2007-11-05','ADM002','Form 1'),
+('Brian','Otieno','Male','2009-01-20','ADM003','Form 1'),
+('Achieng','Anyango','Female','2008-07-14','ADM004','Form 1'),
+('David','Kamau','Male','2007-12-01','ADM005','Form 2'),
+('Esther','Njeri','Female','2008-09-09','ADM006','Form 2'),
+('Samuel','Mwangi','Male','2009-03-21','ADM007','Form 2'),
+('Faith','Atieno','Female','2007-06-18','ADM008','Form 2'),
+('Joseph','Mutua','Male','2008-05-22','ADM009','Form 3'),
+('Mercy','Chebet','Female','2007-08-30','ADM010','Form 3'),
+('Peter','Kiptoo','Male','2008-10-17','ADM011','Form 3'),
+('Beatrice','Muthoni','Female','2009-04-04','ADM012','Form 3'),
+('Collins','Barasa','Male','2007-01-15','ADM013','Form 4'),
+('Janet','Makena','Female','2008-07-27','ADM014','Form 4'),
+('George','Omondi','Male','2007-09-11','ADM015','Form 4'),
+('Ruth','Wairimu','Female','2008-02-25','ADM016','Form 4'),
+('Felix','Okoth','Male','2009-06-19','ADM017','Form 1'),
+('Rose','Akinyi','Female','2008-03-22','ADM018','Form 1'),
+('Victor','Njenga','Male','2007-04-01','ADM019','Form 1'),
+('Agnes','Nduta','Female','2009-05-29','ADM020','Form 1'),
+('Kennedy','Were','Male','2008-08-15','ADM021','Form 2'),
+('Lucy','Wambui','Female','2007-02-09','ADM022','Form 2'),
+('Paul','Cheruiyot','Male','2009-11-13','ADM023','Form 2'),
+('Sarah','Jebet','Female','2008-12-24','ADM024','Form 2'),
+('Moses','Korir','Male','2007-10-10','ADM025','Form 3'),
+('Naomi','Chepkemoi','Female','2008-06-06','ADM026','Form 3'),
+('Elijah','Omondi','Male','2009-02-02','ADM027','Form 3'),
+('Diana','Nyambura','Female','2007-05-05','ADM028','Form 3'),
+('Patrick','Koech','Male','2008-11-11','ADM029','Form 4'),
+('Joyce','Cherono','Female','2009-07-07','ADM030','Form 4'),
+('Simon','Mutiso','Male','2007-08-08','ADM031','Form 4'),
+('Ann','Wangari','Female','2008-09-09','ADM032','Form 4'),
+('Allan','Odhiambo','Male','2007-03-03','ADM033','Form 1'),
+('Lydia','Adhiambo','Female','2009-12-12','ADM034','Form 1'),
+('John','Nzioka','Male','2008-04-14','ADM035','Form 1'),
+('Grace','Chepkorir','Female','2007-01-18','ADM036','Form 1'),
+('Martin','Maina','Male','2008-05-19','ADM037','Form 2'),
+('Hannah','Chepchirchir','Female','2007-02-20','ADM038','Form 2'),
+('Nicholas','Mureithi','Male','2009-06-23','ADM039','Form 2'),
+('Cynthia','Akoth','Female','2008-07-24','ADM040','Form 2'),
+('Anthony','Wekesa','Male','2007-08-25','ADM041','Form 3'),
+('Brenda','Kiplangat','Female','2008-09-26','ADM042','Form 3'),
+('Caleb','Ndung''u','Male','2009-10-27','ADM043','Form 3'),
+('Eunice','Wekesa','Female','2007-11-28','ADM044','Form 3'),
+('Dennis','Musyoka','Male','2008-12-29','ADM045','Form 4'),
+('Patricia','Mwende','Female','2009-01-30','ADM046','Form 4'),
+('James','Okello','Male','2007-02-01','ADM047','Form 4'),
+('Irene','Mwenje','Female','2008-03-02','ADM048','Form 4'),
+('Stephen','Kipngeno','Male','2009-04-03','ADM049','Form 1'),
+('Janice','Cheruiyot','Female','2007-05-04','ADM050','Form 1'),
+('Daniel','Kiprotich','Male','2008-06-12','ADM051','Form 1'),
+('Millicent','Atieno','Female','2007-07-15','ADM052','Form 1'),
+('Alex','Kimani','Male','2009-08-18','ADM053','Form 1'),
+('Purity','Muthoni','Female','2008-09-20','ADM054','Form 2'),
+('Elvis','Njoroge','Male','2007-10-22','ADM055','Form 2'),
+('Caren','Achieng','Female','2009-11-25','ADM056','Form 2'),
+('Noel','Kariuki','Male','2008-12-27','ADM057','Form 2'),
+('Evelyn','Naliaka','Female','2007-01-29','ADM058','Form 3'),
+('Douglas','Ouma','Male','2008-02-05','ADM059','Form 3'),
+('Vivian','Wangeci','Female','2009-03-08','ADM060','Form 3'),
+('Eric','Muli','Male','2007-04-10','ADM061','Form 3'),
+('Phyllis','Naliaka','Female','2008-05-12','ADM062','Form 4'),
+('Rodgers','Were','Male','2009-06-15','ADM063','Form 4'),
+('Sharon','Chepkirui','Female','2007-07-18','ADM064','Form 4'),
+('Collins','Mutuku','Male','2008-08-20','ADM065','Form 4'),
+('Veronica','Atieno','Female','2009-09-23','ADM066','Form 1'),
+('Alloyce','Kiprotich','Male','2007-10-25','ADM067','Form 1'),
+('Nancy','Wambui','Female','2008-11-27','ADM068','Form 1'),
+('Harrison','Musau','Male','2009-12-29','ADM069','Form 1'),
+('Florence','Akoth','Female','2007-01-31','ADM070','Form 2'),
+('Jacob','Mwangi','Male','2008-02-02','ADM071','Form 2'),
+('Peninah','Nyambura','Female','2009-03-04','ADM072','Form 2'),
+('Andrew','Ochieng','Male','2007-04-06','ADM073','Form 2'),
+('Edith','Chepkoech','Female','2008-05-08','ADM074','Form 3'),
+('Benjamin','Kiprono','Male','2009-06-10','ADM075','Form 3'),
+('Teresa','Mbithe','Female','2007-07-12','ADM076','Form 3'),
+('Frank','Mutinda','Male','2008-08-14','ADM077','Form 3'),
+('Alice','Akinyi','Female','2009-09-16','ADM078','Form 4'),
+('Peter','Karanja','Male','2007-10-18','ADM079','Form 4'),
+('Lucy','Naliaka','Female','2008-11-20','ADM080','Form 4'),
+('Henry','Kibet','Male','2009-12-22','ADM081','Form 4'),
+('Jane','Nduta','Female','2007-01-24','ADM082','Form 1'),
+('Chris','Odhiambo','Male','2008-02-26','ADM083','Form 1'),
+('Naomi','Kiptoo','Female','2009-03-28','ADM084','Form 1'),
+('Patrick','Mwangi','Male','2007-04-30','ADM085','Form 1'),
+('Salome','Achieng','Female','2008-06-02','ADM086','Form 2'),
+('Nicholas','Omondi','Male','2009-07-04','ADM087','Form 2'),
+('Faith','Njeri','Female','2007-08-06','ADM088','Form 2'),
+('Tom','Koech','Male','2008-09-08','ADM089','Form 2'),
+('Judith','Atieno','Female','2009-10-10','ADM090','Form 3'),
+('Michael','Ouma','Male','2007-11-12','ADM091','Form 3'),
+('Pauline','Cheptoo','Female','2008-12-14','ADM092','Form 3'),
+('Dennis','Kiplangat','Male','2009-01-16','ADM093','Form 3'),
+('Caroline','Wairimu','Female','2007-02-18','ADM094','Form 4'),
+('Philip','Ndungu','Male','2008-03-20','ADM095','Form 4'),
+('Dorcas','Chebet','Female','2009-04-22','ADM096','Form 4'),
+('Emmanuel','Musyoka','Male','2007-05-24','ADM097','Form 4'),
+('Maureen','Akinyi','Female','2008-06-26','ADM098','Form 1'),
+('Kelvin','Mutua','Male','2009-07-28','ADM099','Form 1'),
+('Joy','Chepkemoi','Female','2007-08-30','ADM100','Form 1');
+
+-- -----------------------------------------------------
+-- Sample data for teachers
+-- -----------------------------------------------------
+INSERT INTO teachers (first_name, last_name, subject_specialization, phone, email, hire_date) VALUES
+('David','Kibet','Mathematics','0711000001','dkibet@victory.edu','2015-01-10'),
+('Grace','Njeri','English','0711000002','gnjeri@victory.edu','2016-03-15'),
+('Paul','Mwangi','Biology','0711000003','pmwangi@victory.edu','2017-06-01'),
+('Miriam','Wambui','History','0711000004','mwambui@victory.edu','2018-08-20'),
+('John','Kariuki','Physics','0711000005','jkariuki@victory.edu','2014-09-06');
+
+-- -----------------------------------------------------
+-- Sample data for subjects
+-- -----------------------------------------------------
+INSERT INTO subjects (name) VALUES
+('Mathematics'), ('English'), ('Biology'), ('History'), ('Physics'), ('Chemistry'), ('Geography');
+
+-- -----------------------------------------------------
+-- Sample classes (class teachers assigned where applicable)
+-- We'll set some class reps after insert (rep references students by id).
+-- -----------------------------------------------------
+INSERT INTO classes (class_name, teacher_id) VALUES
+('Form 1A', 1),
+('Form 1B', 2),
+('Form 2A', 3),
+('Form 2B', 4),
+('Form 3A', 5);
+
+-- -----------------------------------------------------
+-- Assign class reps (one-to-one style)
+-- We assign some reps using known student IDs:
+-- e.g., ADM001 -> student_id 1, ADM002 -> student_id 2, etc.
+-- -----------------------------------------------------
+UPDATE classes SET class_rep_student_id = 1 WHERE class_id = 1; -- Form 1A rep: ADM001
+UPDATE classes SET class_rep_student_id = 2 WHERE class_id = 2; -- Form 1B rep: ADM002
+UPDATE classes SET class_rep_student_id = 21 WHERE class_id = 3; -- Form 2A rep: ADM021
+UPDATE classes SET class_rep_student_id = 29 WHERE class_id = 4; -- Form 2B rep: ADM029
+UPDATE classes SET class_rep_student_id = 13 WHERE class_id = 5; -- Form 3A rep: ADM013
+
+-- -----------------------------------------------------
+-- Sample teaches entries (which teacher teaches which subjects)
+-- -----------------------------------------------------
+-- Find subject ids for known names (but we inserted in order)
+-- Mathematics (1), English (2), Biology (3), History (4), Physics (5)
+INSERT INTO teaches (teacher_id, subject_id) VALUES
+(1,1), -- David Kibet teaches Mathematics
+(2,2), -- Grace Njeri teaches English
+(3,3), -- Paul Mwangi teaches Biology
+(4,4), -- Miriam Wambui teaches History
+(5,5); -- John Kariuki teaches Physics
+
+-- -----------------------------------------------------
+-- Sample enrollments: enroll some students into classes
+-- (student_id values are 1..100 according to insertion order)
+-- -----------------------------------------------------
+INSERT INTO enrollments (student_id, class_id) VALUES
+(1,1),(2,1),(3,1),(4,1),(5,1),(6,2),(7,2),(8,2),(9,2),(10,2),
+(11,3),(12,3),(13,3),(14,3),(15,3),(16,4),(17,4),(18,4),(19,4),(20,4),
+(21,5),(22,5),(23,5),(24,5),(25,5),(26,1),(27,1),(28,2),(29,2),(30,3),
+(31,3),(32,4),(33,4),(34,5),(35,1),(36,2),(37,3),(38,4),(39,5),(40,1),
+(41,2),(42,3),(43,4),(44,5),(45,1),(46,2),(47,3),(48,4),(49,5),(50,1);
+
+-- -----------------------------------------------------
+-- Sample results: create a few marks for students in subjects
+-- -----------------------------------------------------
+INSERT INTO results (student_id, subject_id, exam_term, year, marks) VALUES
+(1,1,'Term 1',2025,78),
+(1,2,'Term 1',2025,82),
+(2,1,'Term 1',2025,65),
+(2,3,'Term 1',2025,70),
+(3,1,'Term 1',2025,90),
+(3,5,'Term 1',2025,88),
+(11,3,'Term 1',2025,55),
+(12,2,'Term 1',2025,67),
+(13,1,'Term 1',2025,73),
+(21,4,'Term 1',2025,81);
+
